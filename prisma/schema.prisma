@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum LedgerType {
+  DEPOSIT
+  BET_STAKE
+  BET_PAYOUT
+  BET_REFUND
+  WITHDRAWAL
+}
+
+enum BetStatus {
+  PENDING
+  WON
+  LOST
+  VOID
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  passwordHash String
+  createdAt    DateTime      @default(now())
+  wallet       Wallet?
+  bets         Bet[]
+  ledger       LedgerEntry[]
+}
+
+model Wallet {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  currency  String   @default("ETB")
+  balance   Decimal  @default(0.00) @db.Decimal(14, 2)
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model LedgerEntry {
+  id          String     @id @default(cuid())
+  userId      String
+  type        LedgerType
+  amount      Decimal    @db.Decimal(14, 2)
+  referenceId String     @unique
+  note        String?
+  createdAt   DateTime   @default(now())
+  user        User       @relation(fields: [userId], references: [id])
+}
+
+model Match {
+  id         String   @id
+  externalId String   @unique
+  league     String
+  homeTeam   String
+  awayTeam   String
+  commenceAt DateTime
+  homeOdd    Decimal  @db.Decimal(6, 2)
+  drawOdd    Decimal  @db.Decimal(6, 2)
+  awayOdd    Decimal  @db.Decimal(6, 2)
+  over25Odd  Decimal  @db.Decimal(6, 2)
+  bttsYesOdd Decimal  @db.Decimal(6, 2)
+  updatedAt  DateTime @updatedAt
+  bets       Bet[]
+}
+
+model Bet {
+  id              String    @id @default(cuid())
+  userId          String
+  matchId         String
+  market          String
+  lockedOdd       Decimal   @db.Decimal(6, 2)
+  stake           Decimal   @db.Decimal(14, 2)
+  potentialPayout Decimal   @db.Decimal(14, 2)
+  status          BetStatus @default(PENDING)
+  createdAt       DateTime  @default(now())
+  user            User      @relation(fields: [userId], references: [id])
+  match           Match     @relation(fields: [matchId], references: [id])
+}
